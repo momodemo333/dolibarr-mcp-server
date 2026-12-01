@@ -1865,7 +1865,11 @@ Creating an order with 2+ lines in the `lines` array causes HTTP 500. Create wit
 ### Trigger Control (`notrigger` parameter)
 - `notrigger: 0` → Execute triggers (emails, stock updates, accounting entries, webhooks)
 - `notrigger: 1` → Skip triggers (silent operation, useful for bulk imports)
-- **PITFALL**: Proposals **require** `{"notrigger": 0}` for validation. Orders and invoices work without it.
+- Without data, `dolibarr_action` sends no body: proposals, interventions and contracts validate without `notrigger` since 2.8.1.
+- Validating does not generate the PDF: call `dolibarr_documents_builddoc` afterwards (invoice, order, proposal, contract, shipment). Interventions are not supported by the Dolibarr API.
+
+### Attaching a file to a thirdparty
+`dolibarr_documents_upload` with `modulepart: "thirdparty"` and `ref` = the thirdparty numeric id (or its exact name). The file lands in its "Attached files" tab.
 
 ### Module Names Differ Between Operations
 - **List/Upload/BuildDoc**: English names (`invoice`, `order`, `proposal`)

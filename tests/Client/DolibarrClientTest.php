@@ -118,4 +118,14 @@ class DolibarrClientTest extends TestCase
         $client = $this->makeClient(new Response(200, [], '42'));
         $this->assertSame(42, $client->post('thirdparties', ['name' => 'X']));
     }
+
+    public function testPostWithNullSendsNoBody(): void
+    {
+        $client = $this->makeClient(new Response(200, [], '{"id":3}'), new Response(200, [], '1'));
+        $client->post('interventions/3/validate', null);
+        $client->post('orders/1/close');
+
+        $this->assertSame('', (string) $this->history[0]['request']->getBody());
+        $this->assertSame('[]', (string) $this->history[1]['request']->getBody());
+    }
 }

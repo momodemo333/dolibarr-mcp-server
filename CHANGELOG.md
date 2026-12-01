@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.8.1
+
+- **`dolibarr_documents_upload` works for a thirdparty.** The tool listed
+  `thirdparty` among its module names, but every call failed with
+  "Modulepart thirdparty not implemented yet": the core upload endpoint has no
+  thirdparty case when a ref is given (Dolibarr 18 to 22). The tool now sends
+  the file to the thirdparty directory (`societe/<id>`, its "Attached files"
+  tab) through the `subdir` form the core accepts. `ref` is the thirdparty id
+  (preferred) or its exact name; an unknown or ambiguous name is refused with
+  the ids to choose from, never guessed. Also for `societe` and `company`.
+- **`dolibarr_action` validates interventions (and proposals, contracts)
+  without data.** With no data the tool sent the JSON body `[]`; Restler binds
+  it to the single optional parameter of `validate($id, $notrigger)` and
+  refused the call with 400 "Invalid value specified for notrigger". The tool
+  now sends no body when there is no data (`DolibarrClient::post()` accepts
+  `null` for that). The "proposals require notrigger" pitfall is gone from the
+  description.
+- Descriptions: validating does not generate the PDF; `dolibarr_documents_builddoc`
+  does not support interventions (the Dolibarr API refuses them).
+
 ## 2.8.0
 
 - **Multicompany: the host can choose the Dolibarr entity of the REST calls.**

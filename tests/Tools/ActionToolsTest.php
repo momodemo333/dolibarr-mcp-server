@@ -36,7 +36,7 @@ class ActionToolsTest extends TestCase
     {
         $this->client->expects($this->once())
             ->method('post')
-            ->with('orders/5/close', [])
+            ->with('orders/5/close', null)
             ->willReturn(5);
 
         $result = json_decode($this->tools->executeAction('orders', 5, 'close'), true);
@@ -47,7 +47,7 @@ class ActionToolsTest extends TestCase
     {
         $this->client->expects($this->once())
             ->method('post')
-            ->with('orders/5/validate', []);
+            ->with('orders/5/validate', null);
 
         $this->tools->executeAction('orders', 5, 'validate', 'not-json');
     }
@@ -56,7 +56,7 @@ class ActionToolsTest extends TestCase
     {
         $this->client->expects($this->once())
             ->method('post')
-            ->with('invoices/42/validate', []);
+            ->with('invoices/42/validate', null);
 
         $this->tools->executeAction('invoice', 42, 'validate');
     }
@@ -68,5 +68,26 @@ class ActionToolsTest extends TestCase
             ->with('proposals/7/validate', ['notrigger' => 0]);
 
         $this->tools->executeAction('devis', 7, 'validate', '{"notrigger": 0}');
+    }
+
+    public function testValidateWithoutDataSendsNoBody(): void
+    {
+        // A "[]" body made interventions/{id}/validate fail with 400 notrigger
+        $this->client->expects($this->once())
+            ->method('post')
+            ->with('interventions/3/validate', null)
+            ->willReturn(['id' => 3]);
+
+        $result = json_decode($this->tools->executeAction('interventions', 3, 'validate'), true);
+        $this->assertTrue($result['success']);
+    }
+
+    public function testEmptyJsonObjectSendsNoBody(): void
+    {
+        $this->client->expects($this->once())
+            ->method('post')
+            ->with('proposals/7/validate', null);
+
+        $this->tools->executeAction('proposals', 7, 'validate', '{}');
     }
 }

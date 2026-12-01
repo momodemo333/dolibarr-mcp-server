@@ -58,6 +58,63 @@ class DocumentToolsTest extends TestCase
         $this->assertTrue($result['success']);
     }
 
+    public function testUploadToThirdpartyById(): void
+    {
+        // "Modulepart thirdparty not implemented yet": the core only accepts the
+        // thirdparty directory as subdir, without ref
+        $this->client->expects($this->once())->method('get')
+            ->with('thirdparties/10011')->willReturn(['id' => '10011', 'name' => 'X']);
+        $this->client->expects($this->once())->method('post')
+            ->with('documents/upload', $this->callback(fn($d) =>
+                $d['modulepart'] === 'societe' && $d['ref'] === '' && $d['subdir'] === '10011'
+                && $d['filename'] === 'photo.jpg' && $d['fileencoding'] === 'base64'))
+            ->willReturn('photo.jpg');
+
+        $result = json_decode($this->tools->uploadDocument('thirdparty', '10011', 'photo.jpg', 'aGk=', 'base64'), true);
+        $this->assertTrue($result['success']);
+        $this->assertStringContainsString('societe/10011', $result['message']);
+    }
+
+    public function testUploadToThirdpartyByExactNameKeepsSubdir(): void
+    {
+        $this->client->expects($this->once())->method('get')
+            ->with('thirdparties', ['sqlfilters' => "(t.nom:=:'Vivatherm srl')", 'limit' => 5])
+            ->willReturn([['id' => '42', 'name' => 'Vivatherm srl']]);
+        $this->client->expects($this->once())->method('post')
+            ->with('documents/upload', $this->callback(fn($d) =>
+                $d['modulepart'] === 'societe' && $d['ref'] === '' && $d['subdir'] === '42/chantier'));
+
+        $this->tools->uploadDocument('societe', 'Vivatherm srl', 'a.jpg', 'aGk=', 'base64', '/chantier/');
+    }
+
+    public function testUploadToThirdpartyRefusesAmbiguousName(): void
+    {
+        $this->client->method('get')->willReturn([['id' => '1'], ['id' => '2']]);
+        $this->client->expects($this->never())->method('post');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('ids 1, 2');
+
+        $this->tools->uploadDocument('thirdparty', 'Dupont', 'a.jpg', 'aGk=', 'base64');
+    }
+
+    public function testUploadToThirdpartyUnknownName(): void
+    {
+        $this->client->method('get')->willThrowException(new \RuntimeException('Dolibarr API error (404): Not found'));
+        $this->client->expects($this->never())->method('post');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('No thirdparty named');
+
+        $this->tools->uploadDocument('thirdparty', 'Inconnu', 'a.jpg', 'aGk=', 'base64');
+    }
+
+    public function testUploadToThirdpartyNameWithQuoteAsksForId(): void
+    {
+        $this->client->expects($this->never())->method('get');
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->tools->uploadDocument('thirdparty', "L'Atelier", 'a.jpg', 'aGk=', 'base64');
+    }
+
     public function testDownloadDocumentCallsCorrectEndpoint(): void
     {
         $this->client->expects($this->once())

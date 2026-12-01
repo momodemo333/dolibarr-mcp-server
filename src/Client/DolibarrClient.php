@@ -65,12 +65,12 @@ class DolibarrClient
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>|null $data null sends no body at all
      * @return array<string, mixed>|int|string
      */
-    public function post(string $endpoint, array $data = []): array|int|string
+    public function post(string $endpoint, ?array $data = []): array|int|string
     {
-        return $this->request('POST', $endpoint, ['json' => $data]);
+        return $this->request('POST', $endpoint, $data === null ? [] : ['json' => $data]);
     }
 
     /**

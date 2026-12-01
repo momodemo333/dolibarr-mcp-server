@@ -10,7 +10,46 @@ use Mcp\Capability\Attribute\Schema;
 
 class DocumentTools
 {
+    private const THIRDPARTY_MODULEPARTS = ['thirdparty', 'thirdparties', 'societe', 'company'];
+
     public function __construct(private DolibarrClient $client) {}
+
+    /**
+     * Thirdparty id from its id or exact name; refuses rather than guesses.
+     */
+    private function resolveThirdpartyId(string $ref): int
+    {
+        $ref = trim($ref);
+        if ($ref === '') {
+            throw new \InvalidArgumentException('ref is required: give the thirdparty numeric id (from dolibarr_list thirdparties).');
+        }
+        if (ctype_digit($ref)) {
+            $found = $this->client->get('thirdparties/' . $ref);
+            if (!is_array($found) || (int) ($found['id'] ?? 0) <= 0) {
+                throw new \RuntimeException("Thirdparty {$ref} not found.");
+            }
+            return (int) $found['id'];
+        }
+        if (strpbrk($ref, "'\\") !== false) {
+            throw new \InvalidArgumentException("Cannot look up the thirdparty '{$ref}' by name: give its numeric id instead (from dolibarr_list thirdparties).");
+        }
+        try {
+            $rows = $this->client->get('thirdparties', ['sqlfilters' => "(t.nom:=:'{$ref}')", 'limit' => 5]);
+        } catch (\RuntimeException $e) {
+            if (strpos($e->getMessage(), '404') === false) {
+                throw $e;
+            }
+            $rows = [];
+        }
+        $ids = is_array($rows) ? array_values(array_filter(array_map(fn($r) => (int) (is_array($r) ? ($r['id'] ?? 0) : 0), $rows))) : [];
+        if (count($ids) === 1) {
+            return $ids[0];
+        }
+        if ($ids === []) {
+            throw new \RuntimeException("No thirdparty named '{$ref}'. Find it with dolibarr_list thirdparties and pass its numeric id as ref.");
+        }
+        throw new \RuntimeException("Several thirdparties are named '{$ref}' (ids " . implode(', ', $ids) . '). Ask the user which one, then pass its numeric id as ref.');
+    }
 
     #[McpTool(
         name: 'dolibarr_documents_list',
@@ -69,12 +108,12 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_upload',
-        description: 'Upload a document to a Dolibarr element. Supports text or base64 encoded files. Use English module names: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty. For text files use fileencoding="", for binary files use fileencoding="base64".'
+        description: 'Upload a document to a Dolibarr element (it appears in the element\'s "Attached files" tab). Supports text or base64 encoded files (photos, PDF...). Use English module names: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty. For text files use fileencoding="", for binary files use fileencoding="base64". For a thirdparty, ref is its numeric id (preferred) or its exact name.'
     )]
     public function uploadDocument(
         #[Schema(description: 'Module type: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty')]
         string $modulepart,
-        #[Schema(description: 'Element reference (e.g., FA2501942 for invoice, PR001 for product)')]
+        #[Schema(description: 'Element reference (e.g., FA2501942 for invoice, PR001 for product). For a thirdparty: its numeric id (preferred) or its exact name.')]
         string $ref,
         #[Schema(description: 'Filename with extension (e.g., document.pdf, image.png)')]
         string $filename,
@@ -87,6 +126,17 @@ class DocumentTools
         #[Schema(description: 'Overwrite if file exists: 0=no, 1=yes')]
         int $overwriteifexists = 0
     ): string {
+        // The core upload endpoint has no thirdparty case when a ref is given
+        // ("Modulepart thirdparty not implemented yet", Dolibarr 18 to 22), but
+        // it accepts the thirdparty directory as subdir without ref: the files
+        // of thirdparty N live in societe/N, its "Attached files" tab.
+        if (in_array(strtolower($modulepart), self::THIRDPARTY_MODULEPARTS, true)) {
+            $socid = $this->resolveThirdpartyId($ref);
+            $modulepart = 'societe';
+            $subdir = $socid . ($subdir !== '' ? '/' . trim($subdir, '/') : '');
+            $ref = '';
+        }
+
         $data = [
             'filename' => $filename,
             'modulepart' => $modulepart,
@@ -99,10 +149,12 @@ class DocumentTools
 
         $result = $this->client->post('documents/upload', $data);
 
+        $target = $ref !== '' ? "{$modulepart}/{$ref}" : "{$modulepart}/{$subdir}";
+
         return json_encode([
             'success' => true,
             'result' => $result,
-            'message' => "Document '{$filename}' uploaded to {$modulepart}/{$ref}",
+            'message' => "Document '{$filename}' uploaded to {$target}",
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
@@ -169,7 +221,7 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_builddoc',
-        description: 'Generate/build a PDF document for an element (invoice, order, proposal, etc.). Use English module names: invoice, order, proposal, contract, shipment. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf". Available templates depend on Dolibarr config (crabe, sponge, azur, etc.).'
+        description: 'Generate/build a PDF document for an element (invoice, order, proposal, etc.). Use English module names: invoice, order, proposal, contract, shipment. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf". Available templates depend on Dolibarr config (crabe, sponge, azur, etc.). Interventions (fichinter) are not supported: the Dolibarr API refuses to generate their PDF.'
     )]
     public function buildDocument(
         #[Schema(description: 'Module type: invoice, order, proposal, contract, shipment')]
