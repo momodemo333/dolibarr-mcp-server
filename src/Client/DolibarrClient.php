@@ -34,11 +34,51 @@ class DolibarrClient
             'base_uri' => rtrim($baseUrl, '/') . '/api/index.php/',
             'timeout' => $timeout,
             'headers' => $headers,
+            // Follow a redirect only on the same host (http -> https of the
+            // instance, for example): Guzzle keeps custom headers on a redirect,
+            // so following one to another host would hand it the API key.
+            'allow_redirects' => self::sameHostRedirects($baseUrl),
         ];
         if ($handler !== null) {
             $config['handler'] = $handler;
         }
         $this->httpClient = new Client($config);
+    }
+
+    /**
+     * Redirect policy that refuses to leave the host of the instance.
+     *
+     * @return array<string, mixed>
+     */
+    public static function sameHostRedirects(string $baseUrl): array
+    {
+        $host = strtolower((string) parse_url($baseUrl, PHP_URL_HOST));
+
+        return [
+            'max' => 3,
+            'protocols' => ['http', 'https'],
+            'on_redirect' => static function ($request, $response, $uri) use ($host): void {
+                if (strtolower($uri->getHost()) !== $host) {
+                    throw new RuntimeException('Dolibarr API error: refused a redirect to another host (' . $uri->getHost() . ').');
+                }
+            },
+        ];
+    }
+
+    /**
+     * An endpoint is a path relative to /api/index.php/ on the instance: plain
+     * segments only. Anything else (absolute URL, scheme, "//host", "..",
+     * query string, encoded characters) could send the request, and the API
+     * key with it, somewhere else.
+     */
+    public static function assertRelativeEndpoint(string $endpoint): void
+    {
+        if (
+            !preg_match('#^[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*$#D', $endpoint)
+            || preg_match('#(^|/)\.{1,2}(/|$)#', $endpoint)
+        ) {
+            throw new RuntimeException("Invalid endpoint '" . substr($endpoint, 0, 80) . "': give a Dolibarr API resource path such as \"thirdparties\" or \"invoices/12/lines\", not a URL.");
+        }
     }
 
     public static function fromEnvironment(): self
@@ -105,6 +145,7 @@ class DolibarrClient
         // root (RFC 3986), silently dropping /api/index.php/ and landing on the
         // Dolibarr web front controller (HTML/CSRF page) instead of the API.
         $endpoint = ltrim($endpoint, '/');
+        self::assertRelativeEndpoint($endpoint);
 
         try {
             $response = $this->httpClient->request($method, $endpoint, $options);

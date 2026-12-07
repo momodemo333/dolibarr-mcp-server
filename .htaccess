@@ -1,0 +1,11 @@
+# This package is a library and a CLI tool: nothing in it is meant to be
+# served by a web server. When it sits inside a web root (embedded in a
+# Dolibarr module, or cloned by mistake), deny everything so that .env,
+# composer.json, tests or public/index.php are never reachable.
+<IfModule mod_authz_core.c>
+	Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+	Order allow,deny
+	Deny from all
+</IfModule>

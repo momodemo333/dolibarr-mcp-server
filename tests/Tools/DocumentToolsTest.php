@@ -141,7 +141,7 @@ class DocumentToolsTest extends TestCase
             ])
             ->willReturn(['content' => base64_encode('fake pdf content')]);
 
-        $result = json_decode($this->tools->downloadDocument('facture', 'FA001/FA001.pdf', $tmpFile), true);
+        $result = json_decode((new DocumentTools($this->client, true))->downloadDocument('facture', 'FA001/FA001.pdf', $tmpFile), true);
 
         $this->assertTrue($result['success']);
         $this->assertSame($tmpFile, $result['saved_to']);
@@ -162,7 +162,7 @@ class DocumentToolsTest extends TestCase
             ->method('get')
             ->willReturn(['content' => base64_encode('test')]);
 
-        $result = json_decode($this->tools->downloadDocument('facture', 'FA001/FA001.pdf', $tmpFile), true);
+        $result = json_decode((new DocumentTools($this->client, true))->downloadDocument('facture', 'FA001/FA001.pdf', $tmpFile), true);
 
         $this->assertTrue($result['success']);
         $this->assertFileExists($tmpFile);
@@ -193,7 +193,7 @@ class DocumentToolsTest extends TestCase
             ->method('get')
             ->willReturn(base64_encode('hello world'));
 
-        $result = json_decode($this->tools->downloadDocument('facture', 'FA001/note.txt', $tmpFile), true);
+        $result = json_decode((new DocumentTools($this->client, true))->downloadDocument('facture', 'FA001/note.txt', $tmpFile), true);
 
         $this->assertTrue($result['success']);
         $this->assertSame('hello world', file_get_contents($tmpFile));
@@ -378,5 +378,48 @@ class DocumentToolsTest extends TestCase
 
         $result = json_decode($this->tools->buildDocument('invoice', 'FA1/FA1.pdf'), true);
         $this->assertTrue($result['success']);
+    }
+
+    public function testSaveToPathRefusedByDefault(): void
+    {
+        $target = sys_get_temp_dir() . '/mcp-a01-' . bin2hex(random_bytes(4)) . '/x.php';
+        $this->client->expects($this->never())->method('get');
+
+        try {
+            $this->tools->downloadDocument('facture', 'FA1/x.txt', $target);
+            $this->fail('save_to_path must be refused when local writes are off');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('save_to_path is not available', $e->getMessage());
+        }
+        $this->assertFileDoesNotExist($target);
+        $this->assertDirectoryDoesNotExist(dirname($target));
+    }
+
+    public function testDownloadWithoutSaveToPathStillWorksByDefault(): void
+    {
+        $this->client->method('get')->willReturn(['content' => base64_encode('hi')]);
+        $result = json_decode($this->tools->downloadDocument('facture', 'FA1/x.txt'), true);
+        $this->assertTrue($result['success']);
+    }
+
+    public function testSaveToPathAllowedWhenHostEnablesLocalWrites(): void
+    {
+        $tools = new DocumentTools($this->client, true);
+        $dir = sys_get_temp_dir() . '/mcp-a01-' . bin2hex(random_bytes(4));
+        $this->client->method('get')->willReturn(['content' => base64_encode('PDF')]);
+
+        $result = json_decode($tools->downloadDocument('facture', 'FA1/FA1.pdf', $dir . '/FA1.pdf'), true);
+        $this->assertSame(3, $result['size']);
+        $this->assertSame('PDF', file_get_contents($dir . '/FA1.pdf'));
+        unlink($dir . '/FA1.pdf');
+        rmdir($dir);
+    }
+
+    public function testContainerBuiltForHttpHostsRefusesLocalWrites(): void
+    {
+        $container = \DolibarrMcp\Bootstrap::createContainer(new \DolibarrMcp\Config\ConnectionConfig('https://erp.example/api/index.php/', 'k'));
+        $tools = $container->get(DocumentTools::class);
+        $this->expectException(\InvalidArgumentException::class);
+        $tools->downloadDocument('facture', 'FA1/x', '/tmp/should-not-exist-' . bin2hex(random_bytes(4)));
     }
 }

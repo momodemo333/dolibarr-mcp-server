@@ -10,6 +10,14 @@ Serveur MCP (Model Context Protocol) permettant à un LLM ou agent IA d'interagi
 - **Modules custom** : Fonctionne avec les modules tiers
 - **Double transport** : stdio (CLI) ou HTTP (web)
 
+> **Sécurité du transport HTTP autonome (`public/index.php`)** — il exige
+> `MCP_HTTP_TOKEN` (32 caractères minimum) et l'en-tête
+> `Authorization: Bearer <jeton>` ; sans jeton configuré, il refuse de servir.
+> L'URL Dolibarr vient toujours de `DOLIBARR_URL`. Ne clonez pas ce dépôt dans
+> un dossier servi par le web : le `.htaccess` fourni bloque tout sous Apache,
+> mais pas sous nginx. `save_to_path` (écriture d'un fichier téléchargé) ne
+> fonctionne qu'en stdio.
+
 ## Architecture
 
 ```
@@ -171,7 +179,7 @@ dolibarr-mcp-server/
 ├── bin/
 │   └── server.php                # Point d'entrée MCP (stdio)
 ├── public/
-│   └── index.php                 # Point d'entrée HTTP
+│   └── index.php                 # Point d'entrée HTTP autonome (jeton MCP_HTTP_TOKEN obligatoire)
 ├── src/
 │   ├── Bootstrap.php             # Chargement env + construction serveur
 │   ├── Container.php             # Conteneur DI (PSR-11)

@@ -35,6 +35,14 @@ class SqlPolicy
         // who else is allowed.
         'dalfred_sql_audit',
         'dalfred_sql_permissions',
+        // Activity of every user: arguments of their MCP calls, IP addresses,
+        // their conversations with the assistant.
+        'emmcp_mcp_log',
+        'emmcp_auth_log',
+        'dalfred_mcp_log',
+        'dalfred_auth_log',
+        'dalfred_chat_history',
+        'dalfred_threads',
     ];
 
     private const DENIED_DATABASES = [
@@ -67,6 +75,10 @@ class SqlPolicy
         'secret',
         'private_key',
         'signature_key',
+        // Public access tokens under ordinary names: a document's public
+        // download link, a ticket's public tracking id.
+        'share',
+        'track_id',
     ];
 
     /**
@@ -98,6 +110,12 @@ class SqlPolicy
         'privatekey',
         'signaturekey',
         'signingkey',
+        'pwd',
+        'mdp',
+        'webserviceskey',
+        'hmac',
+        'accesskey',
+        'licensekey',
     ];
 
     private const DENIED_FUNCTIONS = [

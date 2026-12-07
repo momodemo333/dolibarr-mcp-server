@@ -77,6 +77,7 @@ class Bootstrap
         ?ConnectionConfig $config = null,
         ?SqlCapabilityInterface $sqlCapability = null,
         ?EnvironmentInfo $environment = null,
+        bool $allowLocalWrites = false,
     ): Container {
         $container = new Container();
 
@@ -106,6 +107,7 @@ class Bootstrap
         ));
         $container->set(DocumentTools::class, fn(Container $c) => new DocumentTools(
             $c->get(DolibarrClient::class),
+            $allowLocalWrites,
         ));
         $container->set(LineTools::class, fn(Container $c) => new LineTools(
             $c->get(DolibarrClient::class),
@@ -202,7 +204,10 @@ class Bootstrap
             return;
         }
 
-        $server = self::buildServer();
+        // stdio: the server runs on the user's own computer, so writing a
+        // downloaded file to a local path is legitimate. Every other entry
+        // point leaves local writes off (see DocumentTools).
+        $server = self::buildServer(self::createContainer(allowLocalWrites: true));
         $server->run(new StdioTransport());
     }
 

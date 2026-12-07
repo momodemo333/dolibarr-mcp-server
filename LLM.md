@@ -677,11 +677,11 @@ fileencoding: "base64"
 |-----------|------|----------|-------------|
 | `modulepart` | string | Yes | Module type (`facture`, `commande`, `propal`, `produit`, etc.) |
 | `original_file` | string | Yes | Relative path: `{ref}/{filename}` |
-| `save_to_path` | string | No | Local path to save file to disk. When set, only metadata is returned (no base64 in response). **Recommended for PDFs and large files** to avoid context overload. |
+| `save_to_path` | string | No | Local path to save file to disk, **stdio only** (server running on the user's computer). Refused when the server is embedded in Dolibarr (emMCP, Dalfred): leave it empty there. |
 
 **⚠️ Note**: For download, use French module names: `facture` (not invoice), `commande` (not order), `propal` (not proposal).
 
-**💡 Tip**: Use `save_to_path` for PDFs and large files to avoid flooding the LLM context with base64 data. The file is saved to disk and only the path + size are returned.
+**💡 Tip**: in stdio mode, `save_to_path` saves the file to disk and only returns the path + size, which avoids flooding the context with base64. It is refused in HTTP mode.
 
 **Examples**:
 ```

@@ -222,17 +222,22 @@ final class StreamableHttpTransportTest extends TestCase
         $this->assertSame(404, $response->getStatusCode());
     }
 
-    public function testMalformedSessionIdThrows(): void
+    public function testMalformedSessionIdIsRefused(): void
     {
-        // Documented SDK behavior: a non-UUID session id raises instead of
-        // returning 4xx. Callers (dolimcp/mcp.php, public/index.php flows)
-        // must therefore wrap handleHttpRequest() in a try/catch.
-        $this->expectException(\InvalidArgumentException::class);
-
-        $this->handle($this->postJson(
-            ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list', 'params' => (object) []],
-            ['Mcp-Session-Id' => 'does-not-exist']
-        ));
+        // mcp/sdk < 0.7 raised InvalidArgumentException on a non-UUID session
+        // id; 0.7 answers an HTTP error instead. Either way the request must not
+        // succeed. Callers still wrap handleHttpRequest() in a try/catch.
+        try {
+            $response = $this->handle($this->postJson(
+                ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list', 'params' => (object) []],
+                ['Mcp-Session-Id' => 'does-not-exist']
+            ));
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+            return;
+        }
+        $this->assertGreaterThanOrEqual(400, $response->getStatusCode());
+        $this->assertStringNotContainsString('"tools"', (string) $response->getBody());
     }
 
     public function testGetRequestIsRejected(): void

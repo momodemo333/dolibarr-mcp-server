@@ -44,7 +44,14 @@ class DocumentTools
     /** emapiext/status, fetched once per request: null = not fetched yet, false = absent. */
     private array|false|null $emapiextStatus = null;
 
-    public function __construct(private DolibarrClient $client) {}
+    /**
+     * @param bool $allowLocalWrites Whether save_to_path may write on the machine running
+     *                               this server. Only the stdio entry point (the server runs
+     *                               on the user's own computer) turns it on. Embedded in a web
+     *                               server, the path would be chosen by a remote caller (or by
+     *                               a prompt injection), so it stays off.
+     */
+    public function __construct(private DolibarrClient $client, private bool $allowLocalWrites = false) {}
 
     /**
      * True when emapiext is installed and its documents/build endpoint is exposed.
@@ -245,17 +252,20 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_download',
-        description: 'Download a document from Dolibarr. IMPORTANT: Use French module names for download: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/FA2501942.pdf". Use save_to_path to save the file to disk instead of returning base64 content (recommended for PDFs and large files to avoid context overload).'
+        description: 'Download a document from Dolibarr. IMPORTANT: Use French module names for download: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/FA2501942.pdf". save_to_path (write the file to disk instead of returning base64) only works when this server runs on the user\'s own computer (stdio); it is refused when the server is embedded in Dolibarr.'
     )]
     public function downloadDocument(
         #[Schema(description: 'Module type: facture, order, propal, product, etc.')]
         string $modulepart,
         #[Schema(description: 'Relative path to file within modulepart (e.g., FA2501942/FA2501942.pdf)')]
         string $original_file,
-        #[Schema(description: 'Optional local path to save the file to disk (e.g., /tmp/FA2501942.pdf). When set, the file is saved and only metadata is returned, avoiding context overload. Recommended for PDFs and large files.')]
+        #[Schema(description: 'Optional local path to save the file to disk (e.g., /tmp/FA2501942.pdf). Only available when the server runs locally over stdio; refused otherwise. Leave empty to get the content.')]
         ?string $save_to_path = null
     ): string {
         $save_to_path = ($save_to_path === '' || $save_to_path === 'null') ? null : $save_to_path;
+        if ($save_to_path !== null && !$this->allowLocalWrites) {
+            throw new \InvalidArgumentException('save_to_path is not available on this server (it only works when the MCP server runs locally over stdio). Call again without save_to_path to get the content.');
+        }
 
         $params = [
             'modulepart' => $modulepart,

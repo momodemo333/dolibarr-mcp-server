@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.9.0
+
+### Security
+- **`dolibarr_documents_download` no longer writes local files when the server
+  is embedded in a web server.** `save_to_path` is refused unless the host
+  turns local writes on; only the stdio entry point (`Bootstrap::run()`) does.
+  `Bootstrap::createContainer()` gains a last parameter
+  `bool $allowLocalWrites = false`.
+- **The REST client only talks to the configured instance.** An endpoint must
+  be a plain relative path (`thirdparties`, `invoices/12/lines`): absolute URLs,
+  `..`, query strings, encoded or special characters are refused before any
+  request. Redirects are followed only on the same host (Guzzle keeps custom
+  headers such as `DOLAPIKEY` across redirects). Same redirect policy for the
+  API explorer.
+- **SQL tool:** the MySQL 8 `TABLE` and `VALUES` statements, `HANDLER` and
+  `LATERAL` are refused (the parser does not model them, so the tables they
+  read escaped the table and column policy). More denied tables (MCP and
+  authentication logs, assistant conversations) and columns (`share`,
+  `track_id`, `webservices_key`, names containing `pwd`, `mdp`, `hmac`,
+  `accesskey`, `licensekey`).
+- **Standalone HTTP entry point (`public/index.php`):** requires
+  `MCP_HTTP_TOKEN` (Bearer); the Dolibarr URL is no longer taken from a request
+  header; error details stay in the server log.
+- A root `.htaccess` denies web access to the whole package (Apache).
+- mcp/sdk 0.7.1 (CVE-2026-53965, client SSE transport, not used here).
+- Test guarding against new local filesystem or network calls in `src/`.
+
 ## 2.8.2
 
 - **`dolibarr_documents_builddoc` builds the PDF of an intervention.** The core

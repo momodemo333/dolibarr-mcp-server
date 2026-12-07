@@ -123,6 +123,16 @@ class SqlReadOnlyHardeningTest extends TestCase
             'mysql user table'   => ['SELECT user FROM mysql.user'],
             'union to const'     => ['SELECT rowid FROM llx_societe UNION SELECT rowid FROM llx_const'],
             'subquery to const'  => ['SELECT (SELECT value FROM llx_const LIMIT 1) AS v'],
+
+            // --- MySQL 8 row constructors the parser does not model: the table
+            // they read never reaches the policy checks.
+            'TABLE in CTE'       => ['WITH x(a,b,c,d,e,f,g,h) AS (TABLE llx_const) SELECT b,d FROM x'],
+            'UNION ALL TABLE'    => ['SELECT rowid, nom FROM llx_societe UNION ALL TABLE llx_user'],
+            'EXISTS(TABLE)'      => ['SELECT 1 FROM llx_societe WHERE EXISTS(TABLE llx_const)'],
+            'lowercase table'    => ['select 1 from llx_societe union table llx_user'],
+            'TABLE after comment' => ['SELECT 1 FROM llx_societe UNION/**/TABLE llx_user'],
+            'VALUES ROW'         => ['WITH x(a) AS (VALUES ROW(1)) SELECT a FROM x'],
+            'LATERAL'            => ['SELECT s.nom FROM llx_societe s JOIN LATERAL (SELECT value FROM llx_const) c'],
         ];
     }
 
@@ -143,6 +153,12 @@ class SqlReadOnlyHardeningTest extends TestCase
         return [
             'simple select' => [
                 'SELECT rowid, nom FROM llx_societe',
+            ],
+            'word table inside a literal' => [
+                "SELECT rowid FROM llx_societe WHERE nom = 'TABLE VALUES'",
+            ],
+            'column named like table_' => [
+                'SELECT rowid, ref FROM llx_societe WHERE nom LIKE \'%a%\' AND tva_intra IS NOT NULL',
             ],
             'join with aggregate' => [
                 'SELECT s.nom, SUM(f.total_ht) AS ca FROM llx_societe s'

@@ -214,4 +214,24 @@ class SqlPolicyTest extends TestCase
         $this->assertContains('llx_const', $p->deniedTables());
         $this->assertContains('api_key', $p->deniedColumns());
     }
+
+    public function testActivityLogTablesAreDenied(): void
+    {
+        $policy = new SqlPolicy();
+        foreach (['llx_emmcp_mcp_log', 'llx_emmcp_auth_log', 'llx_dalfred_mcp_log', 'llx_dalfred_chat_history', 'llx_dalfred_threads'] as $table) {
+            $this->assertFalse($policy->isTableAllowed($table), $table);
+        }
+        $this->assertTrue($policy->isTableAllowed('llx_societe'));
+    }
+
+    public function testPublicAccessTokensAndThirdPartyKeysAreDenied(): void
+    {
+        $policy = new SqlPolicy();
+        foreach (['share', 'track_id', 'webservices_key', 'smtp_pwd', 'mdp_ftp', 'hmac_key', 'access_key', 'license_key'] as $column) {
+            $this->assertFalse($policy->isColumnAllowed($column), $column);
+        }
+        foreach (['nom', 'ref', 'total_ht', 'fk_soc', 'shared_with'] as $column) {
+            $this->assertTrue($policy->isColumnAllowed($column), $column);
+        }
+    }
 }

@@ -85,6 +85,8 @@ class SqlReadOnlyValidator
 
         $normalized = rtrim(trim($sql), "; \t\n\r");
 
+        $this->assertNoUnmodelledStatement($normalized);
+
         try {
             // The parser emits PHP 8.4 deprecations on some malformed input
             // (e.g. CREATE TEMPORARY TABLE). The statement is refused either
@@ -145,6 +147,28 @@ class SqlReadOnlyValidator
         $this->assertPolicyHolds($found);
 
         return $this->applyLimit($normalized, $tree);
+    }
+
+    /**
+     * Refuse the row constructors the parser does not model.
+     *
+     * PHPSQLParser does not know MySQL 8's `TABLE t` and `VALUES ROW(...)`
+     * statements: inside a CTE, a UNION or a subquery they read a table that
+     * never reaches the collected table list, so the forbidden-table and
+     * forbidden-column checks would not see it. None of these words is a
+     * keyword of an ordinary SELECT (`TABLE_NAME` does not match `\bTABLE\b`),
+     * so refusing them outright costs nothing. Checked on the masked text so a
+     * literal such as 'TABLE' stays allowed.
+     */
+    private function assertNoUnmodelledStatement(string $sql): void
+    {
+        $masked = $this->lexer->maskLiteralsAndComments($sql);
+        if (preg_match('/(?<![\w$`.])(TABLE|VALUES|HANDLER|LATERAL)(?![\w$`])/i', $masked, $m) === 1) {
+            throw new SqlValidationException(
+                'SQL_NOT_READ_ONLY',
+                'The keyword ' . strtoupper($m[1]) . ' is not allowed: write a plain SELECT ... FROM <table>.'
+            );
+        }
     }
 
     public function policy(): SqlPolicy

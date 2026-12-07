@@ -52,7 +52,7 @@ class ApiSchemaClient
 
         $url = $this->baseUrl . '/api/index.php/explorer/swagger.json';
 
-        $clientConfig = ['timeout' => 30];
+        $clientConfig = ['timeout' => 30, 'allow_redirects' => DolibarrClient::sameHostRedirects($this->baseUrl)];
         if ($this->handler !== null) {
             $clientConfig['handler'] = $this->handler;
         }

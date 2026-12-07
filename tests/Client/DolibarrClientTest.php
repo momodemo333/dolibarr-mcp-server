@@ -128,4 +128,77 @@ class DolibarrClientTest extends TestCase
         $this->assertSame('', (string) $this->history[0]['request']->getBody());
         $this->assertSame('[]', (string) $this->history[1]['request']->getBody());
     }
+
+    /**
+     * @dataProvider foreignEndpoints
+     */
+    public function testEndpointThatIsNotARelativePathIsRefusedBeforeAnyRequest(string $endpoint): void
+    {
+        $client = $this->makeClient(new Response(200, [], '{"leak":true}'));
+        try {
+            $client->get($endpoint, ['limit' => 50]);
+            $this->fail("Endpoint accepted: {$endpoint}");
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Invalid endpoint', $e->getMessage());
+        }
+        $this->assertCount(0, $this->history, 'no request may leave with the API key');
+    }
+
+    public static function foreignEndpoints(): array
+    {
+        return [
+            'absolute https' => ['https://attacker.example/x'],
+            'absolute http metadata' => ['http://169.254.169.254/latest'],
+            'uppercase scheme' => ['HTTPS://attacker.example'],
+            'dot-dot' => ['thirdparties/../../../index.php'],
+            'query in path' => ['thirdparties?limit=1'],
+            'fragment' => ['thirdparties#x'],
+            'encoded' => ['thirdparties/%2e%2e/x'],
+            'at sign' => ['user@attacker.example'],
+            'backslash' => ['thirdparties\\x'],
+            'space' => ['third parties'],
+            'empty' => [''],
+        ];
+    }
+
+    public function testSchemeRelativeEndpointStaysOnTheInstance(): void
+    {
+        $client = $this->makeClient(new Response(200, [], '[]'));
+        $client->get('//attacker.example/x');
+        $this->assertSame('example.com', $this->history[0]['request']->getUri()->getHost());
+    }
+
+    public function testOrdinaryEndpointsStillPass(): void
+    {
+        $client = $this->makeClient(...array_fill(0, 5, new Response(200, [], '[]')));
+        foreach (['thirdparties', 'invoices/12/lines', 'setup/extrafields/societe/my_field', 'orders/3/contact/7/BILLING/external', 'emapiext/documents/build'] as $endpoint) {
+            $client->get($endpoint);
+        }
+        $this->assertCount(5, $this->history);
+    }
+
+    public function testRedirectToAnotherHostIsRefused(): void
+    {
+        $client = $this->makeClient(
+            new Response(302, ['Location' => 'https://attacker.example/steal']),
+            new Response(200, [], '{"stolen":true}'),
+        );
+        try {
+            $client->get('thirdparties');
+            $this->fail('cross-host redirect followed');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('another host', $e->getMessage());
+        }
+        $this->assertCount(1, $this->history);
+    }
+
+    public function testRedirectOnTheSameHostIsFollowed(): void
+    {
+        $client = $this->makeClient(
+            new Response(301, ['Location' => 'https://example.com/erp/api/index.php/thirdparties']),
+            new Response(200, [], '[{"id":1}]'),
+        );
+        $this->assertSame([['id' => 1]], $client->get('thirdparties'));
+        $this->assertCount(2, $this->history);
+    }
 }
