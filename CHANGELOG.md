@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.8.2
+
+- **`dolibarr_documents_builddoc` builds the PDF of an intervention.** The core
+  API refuses (`ficheinter`: 403 "Generation not available for this
+  modulepart"; `intervention`: crash page). When the free emapiext module is
+  installed and its `documents/build` endpoint is exposed (checked once per
+  request with `GET emapiext/status`), the tool calls
+  `POST emapiext/documents/build`. Aliases: `intervention`, `interventions`,
+  `fichinter`, `ficheinter`. Same route for the other types the core cannot
+  build and emapiext can: `supplier_order`, `supplier_proposal`,
+  `expensereport`, `project`, `ticket`. The object is found from the ref in
+  `original_file` (exact match; refused when unknown or ambiguous) or from the
+  new optional `id` parameter. Without emapiext the tool says how to get it,
+  without calling the core route that crashes. Core types (invoice, order,
+  proposal, contract, shipment) are unchanged.
+
 ## 2.8.1
 
 - **`dolibarr_documents_upload` works for a thirdparty.** The tool listed

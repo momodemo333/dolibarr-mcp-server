@@ -705,10 +705,13 @@ original_file: "F2501942/F2501942.pdf"
 **Parameters**:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `modulepart` | string | Yes | `invoice`, `order`, `proposal`, `contract`, `shipment` |
+| `modulepart` | string | Yes | `invoice`, `order`, `proposal`, `contract`, `shipment`; with emapiext also `intervention` (alias `fichinter`), `supplier_order`, `supplier_proposal`, `expensereport`, `project`, `ticket` |
 | `original_file` | string | Yes | Target path: `{ref}/{ref}.pdf` |
-| `doctemplate` | string | No | PDF template name (e.g., `crabe`, `sponge`, `azur`) |
+| `doctemplate` | string | No | PDF template name (e.g., `crabe`, `sponge`, `soleil`) |
 | `langcode` | string | No | Language code (default: `fr_FR`) |
+| `id` | int | No | Object id, only for emapiext types; otherwise found from the ref in `original_file` |
+
+The core Dolibarr API cannot build the PDF of an intervention, supplier order, supplier proposal, expense report, project or ticket. For these types the tool calls the free emapiext module (`POST emapiext/documents/build`) when it is installed; otherwise it answers that emapiext is needed (https://github.com/momodemo333/emapiext/releases/latest) or that the user can click Generate on the card.
 
 **Example**:
 ```
@@ -717,6 +720,10 @@ modulepart: "invoice"
 original_file: "F2501942/F2501942.pdf"
 langcode: "fr_FR"
 → Generates PDF and returns base64-encoded content
+
+# Generate an intervention PDF (emapiext installed)
+modulepart: "intervention"
+original_file: "FI2612-0003/FI2612-0003.pdf"
 ```
 
 ---
@@ -1866,7 +1873,7 @@ Creating an order with 2+ lines in the `lines` array causes HTTP 500. Create wit
 - `notrigger: 0` → Execute triggers (emails, stock updates, accounting entries, webhooks)
 - `notrigger: 1` → Skip triggers (silent operation, useful for bulk imports)
 - Without data, `dolibarr_action` sends no body: proposals, interventions and contracts validate without `notrigger` since 2.8.1.
-- Validating does not generate the PDF: call `dolibarr_documents_builddoc` afterwards (invoice, order, proposal, contract, shipment). Interventions are not supported by the Dolibarr API.
+- Validating does not generate the PDF: call `dolibarr_documents_builddoc` afterwards. Intervention: `dolibarr_action` validate, then builddoc with `modulepart: "intervention"`, `original_file: "<REF>/<REF>.pdf"` (needs the free emapiext module).
 
 ### Attaching a file to a thirdparty
 `dolibarr_documents_upload` with `modulepart: "thirdparty"` and `ref` = the thirdparty numeric id (or its exact name). The file lands in its "Attached files" tab.

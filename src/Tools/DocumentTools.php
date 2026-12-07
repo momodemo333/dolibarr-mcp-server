@@ -12,7 +12,92 @@ class DocumentTools
 {
     private const THIRDPARTY_MODULEPARTS = ['thirdparty', 'thirdparties', 'societe', 'company'];
 
+    /**
+     * Elements whose PDF the Dolibarr core API cannot build but the free emapiext
+     * module can: alias => [emapiext element, REST endpoint used to find the id from the ref].
+     */
+    private const EMAPIEXT_BUILD_ELEMENTS = [
+        'intervention' => ['intervention', 'interventions'],
+        'interventions' => ['intervention', 'interventions'],
+        'fichinter' => ['intervention', 'interventions'],
+        'ficheinter' => ['intervention', 'interventions'],
+        'supplier_order' => ['supplier_order', 'supplierorders'],
+        'commande_fournisseur' => ['supplier_order', 'supplierorders'],
+        'supplier_proposal' => ['supplier_proposal', 'supplierproposals'],
+        'expensereport' => ['expensereport', 'expensereports'],
+        'project' => ['project', 'projects'],
+        'projet' => ['project', 'projects'],
+        'ticket' => ['ticket', 'tickets'],
+    ];
+
+    private const EMAPIEXT_LABELS = [
+        'intervention' => 'an intervention',
+        'supplier_order' => 'a supplier order',
+        'supplier_proposal' => 'a supplier proposal',
+        'expensereport' => 'an expense report',
+        'project' => 'a project',
+        'ticket' => 'a ticket',
+    ];
+
+    private const EMAPIEXT_URL = 'https://github.com/momodemo333/emapiext/releases/latest';
+
+    /** emapiext/status, fetched once per request: null = not fetched yet, false = absent. */
+    private array|false|null $emapiextStatus = null;
+
     public function __construct(private DolibarrClient $client) {}
+
+    /**
+     * True when emapiext is installed and its documents/build endpoint is exposed.
+     */
+    private function emapiextCanBuild(): bool
+    {
+        if ($this->emapiextStatus === null) {
+            try {
+                $status = $this->client->get('emapiext/status');
+                $this->emapiextStatus = is_array($status) ? $status : false;
+            } catch (\RuntimeException $e) {
+                if (!preg_match('/\((404|501)\)/', $e->getMessage())) {
+                    throw $e;
+                }
+                $this->emapiextStatus = false;
+            }
+        }
+        if ($this->emapiextStatus === false) {
+            return false;
+        }
+        foreach ($this->emapiextStatus['endpoints'] ?? [] as $endpoint) {
+            if (is_array($endpoint) && ($endpoint['key'] ?? '') === 'documents.build') {
+                return (bool) ($endpoint['active'] ?? false);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Object id from its exact ref, looked up on its REST endpoint; refuses rather than guesses.
+     */
+    private function resolveIdFromRef(string $endpoint, string $ref): int
+    {
+        if ($ref === '' || strpbrk($ref, "'\\") !== false) {
+            throw new \InvalidArgumentException("Cannot find the object from the file path: pass its numeric id (from dolibarr_list {$endpoint}).");
+        }
+        try {
+            $rows = $this->client->get($endpoint, ['sqlfilters' => "(t.ref:=:'{$ref}')", 'limit' => 5]);
+        } catch (\RuntimeException $e) {
+            if (strpos($e->getMessage(), '404') === false) {
+                throw $e;
+            }
+            $rows = [];
+        }
+        $ids = is_array($rows) ? array_values(array_filter(array_map(fn($r) => (int) (is_array($r) ? ($r['id'] ?? 0) : 0), $rows))) : [];
+        if (count($ids) === 1) {
+            return $ids[0];
+        }
+        if ($ids === []) {
+            throw new \RuntimeException("No object with ref '{$ref}' in {$endpoint}. Find it with dolibarr_list {$endpoint} and pass its numeric id.");
+        }
+        throw new \RuntimeException("Several objects have the ref '{$ref}' in {$endpoint} (ids " . implode(', ', $ids) . '). Pass the numeric id of the right one.');
+    }
 
     /**
      * Thirdparty id from its id or exact name; refuses rather than guesses.
@@ -221,18 +306,25 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_builddoc',
-        description: 'Generate/build a PDF document for an element (invoice, order, proposal, etc.). Use English module names: invoice, order, proposal, contract, shipment. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf". Available templates depend on Dolibarr config (crabe, sponge, azur, etc.). Interventions (fichinter) are not supported: the Dolibarr API refuses to generate their PDF.'
+        description: 'Generate/build the PDF of an element. Core types: invoice, order, proposal, contract, shipment. Interventions (intervention/fichinter), supplier orders, supplier proposals, expense reports, projects and tickets need the free emapiext module installed in Dolibarr; this tool uses it automatically when present and says so when absent. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf" (for emapiext types the reference finds the object; pass id if you already have it). Generate after validating: a draft gives a PDF with a provisional ref. Available templates depend on Dolibarr config (crabe, sponge, soleil, etc.).'
     )]
     public function buildDocument(
-        #[Schema(description: 'Module type: invoice, order, proposal, contract, shipment')]
+        #[Schema(description: 'Module type: invoice, order, proposal, contract, shipment; with emapiext also intervention, supplier_order, supplier_proposal, expensereport, project, ticket')]
         string $modulepart,
         #[Schema(description: 'File path (e.g., FA2501942/FA2501942.pdf)')]
         string $original_file,
-        #[Schema(description: 'PDF template name (e.g., crabe, sponge, azur). Leave empty for default.')]
+        #[Schema(description: 'PDF template name (e.g., crabe, sponge, soleil). Leave empty for default.')]
         string $doctemplate = '',
         #[Schema(description: 'Language code (e.g., fr_FR, en_US)')]
-        string $langcode = 'fr_FR'
+        string $langcode = 'fr_FR',
+        #[Schema(description: 'Object id, optional: only used for types built through emapiext (intervention, ...); otherwise the object is found from the reference in original_file.')]
+        int $id = 0
     ): string {
+        $alias = strtolower(trim($modulepart));
+        if (isset(self::EMAPIEXT_BUILD_ELEMENTS[$alias])) {
+            return $this->buildWithEmapiext($alias, $original_file, $doctemplate, $langcode, $id);
+        }
+
         $data = [
             'modulepart' => $modulepart,
             'original_file' => $original_file,
@@ -246,6 +338,33 @@ class DocumentTools
             'success' => true,
             'result' => $result,
             'message' => "Document built: {$original_file}",
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    }
+
+    private function buildWithEmapiext(string $alias, string $original_file, string $doctemplate, string $langcode, int $id): string
+    {
+        [$element, $endpoint] = self::EMAPIEXT_BUILD_ELEMENTS[$alias];
+        if (!$this->emapiextCanBuild()) {
+            throw new \RuntimeException("Generating the PDF of " . self::EMAPIEXT_LABELS[$element] . " needs the free emapiext module: " . self::EMAPIEXT_URL . ' — or use the Generate button on the card.');
+        }
+        if ($id <= 0) {
+            $ref = trim(explode('/', ltrim(trim($original_file), '/'))[0]);
+            $id = $this->resolveIdFromRef($endpoint, $ref);
+        }
+        $data = ['element' => $element, 'id' => $id];
+        if ($doctemplate !== '') {
+            $data['model'] = $doctemplate;
+        }
+        if ($langcode !== '') {
+            $data['langcode'] = $langcode;
+        }
+        $result = $this->client->post('emapiext/documents/build', $data);
+        $path = is_array($result) ? (string) ($result['relative_path'] ?? '') : '';
+
+        return json_encode([
+            'success' => true,
+            'result' => $result,
+            'message' => 'Document built with emapiext: ' . ($path !== '' ? $path : "{$element} {$id}"),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
