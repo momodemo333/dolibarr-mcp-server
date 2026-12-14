@@ -30,7 +30,7 @@ class EnvironmentTools
             . 'optional capabilities (such as read-only SQL) are available to you. '
             . 'Call this once at the start of a session when the answer depends on the Dolibarr version or on which '
             . 'modules are installed, rather than discovering it through failed calls.',
-        annotations: new ToolAnnotations(readOnlyHint: true),
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function describeEnvironment(): string
     {

@@ -7,6 +7,7 @@ namespace DolibarrMcp\Tools;
 use DolibarrMcp\Client\DolibarrClient;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class DocumentTools
 {
@@ -145,7 +146,8 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_list',
-        description: 'List documents attached to a Dolibarr element (thirdparty, invoice, order, proposal, etc.). Use English module names: thirdparty, invoice, order, proposal, supplier_invoice, supplier_order, product, member, project, expensereport, contract. Provide either id or ref to identify the element.'
+        description: 'List documents attached to a Dolibarr element (thirdparty, invoice, order, proposal, etc.). Use English module names: thirdparty, invoice, order, proposal, supplier_invoice, supplier_order, product, member, project, expensereport, contract. Provide either id or ref to identify the element.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function listDocuments(
         #[Schema(description: 'Module type: thirdparty, invoice, order, proposal, supplier_invoice, supplier_order, product, member, project, expensereport, contract')]
@@ -200,7 +202,8 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_upload',
-        description: 'Upload a document to a Dolibarr element (it appears in the element\'s "Attached files" tab). Supports text or base64 encoded files (photos, PDF...). Use English module names: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty. For text files use fileencoding="", for binary files use fileencoding="base64". For a thirdparty, ref is its numeric id (preferred) or its exact name.'
+        description: 'Upload a document to a Dolibarr element (it appears in the element\'s "Attached files" tab). Supports text or base64 encoded files (photos, PDF...). Use English module names: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty. For text files use fileencoding="", for binary files use fileencoding="base64". For a thirdparty, ref is its numeric id (preferred) or its exact name.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
     )]
     public function uploadDocument(
         #[Schema(description: 'Module type: invoice, order, supplier_order, proposal, product, member, project, expensereport, contact, thirdparty')]
@@ -252,7 +255,8 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_download',
-        description: 'Download a document from Dolibarr. IMPORTANT: Use French module names for download: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/FA2501942.pdf". save_to_path (write the file to disk instead of returning base64) only works when this server runs on the user\'s own computer (stdio); it is refused when the server is embedded in Dolibarr.'
+        description: 'Download a document from Dolibarr. IMPORTANT: Use French module names for download: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/FA2501942.pdf". save_to_path (write the file to disk instead of returning base64) only works when this server runs on the user\'s own computer (stdio); it is refused when the server is embedded in Dolibarr.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function downloadDocument(
         #[Schema(description: 'Module type: facture, order, propal, product, etc.')]
@@ -316,7 +320,8 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_builddoc',
-        description: 'Generate/build the PDF of an element. Core types: invoice, order, proposal, contract, shipment. Interventions (intervention/fichinter), supplier orders, supplier proposals, expense reports, projects and tickets need the free emapiext module installed in Dolibarr; this tool uses it automatically when present and says so when absent. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf" (for emapiext types the reference finds the object; pass id if you already have it). Generate after validating: a draft gives a PDF with a provisional ref. Available templates depend on Dolibarr config (crabe, sponge, soleil, etc.).'
+        description: 'Generate/build the PDF of an element. Core types: invoice, order, proposal, contract, shipment. Interventions (intervention/fichinter), supplier orders, supplier proposals, expense reports, projects and tickets need the free emapiext module installed in Dolibarr; this tool uses it automatically when present and says so when absent. File path format: {reference}/{reference}.pdf e.g., "FA2501942/FA2501942.pdf" (for emapiext types the reference finds the object; pass id if you already have it). Generate after validating: a draft gives a PDF with a provisional ref. Available templates depend on Dolibarr config (crabe, sponge, soleil, etc.).',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function buildDocument(
         #[Schema(description: 'Module type: invoice, order, proposal, contract, shipment; with emapiext also intervention, supplier_order, supplier_proposal, expensereport, project, ticket')]
@@ -380,7 +385,8 @@ class DocumentTools
 
     #[McpTool(
         name: 'dolibarr_documents_delete',
-        description: 'Delete a document from Dolibarr. Use French module names for delete: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/note.txt". Use with caution - deletion is irreversible.'
+        description: 'Delete a document from Dolibarr. Use French module names for delete: facture (not invoice), commande (not order), propal (not proposal). File path format: {reference}/{filename} e.g., "FA2501942/note.txt". Use with caution - deletion is irreversible.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function deleteDocument(
         #[Schema(description: 'Module type: invoice, product, thirdparty, etc.')]

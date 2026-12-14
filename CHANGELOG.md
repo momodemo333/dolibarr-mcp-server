@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.9.1
+
+### Added
+- **Every tool now declares MCP annotations** (`readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, `openWorldHint`) in `tools/list`.
+  Clients use them to decide when to ask the user: Microsoft 365 Copilot asked
+  for a confirmation on every call, reads included, because no tool said it
+  was read-only. Nine tools are reads (`dolibarr_list`, `dolibarr_get`,
+  `dolibarr_documents_list`, `dolibarr_documents_download`,
+  `dolibarr_get_contacts`, `dolibarr_api_explorer`, `dolibarr_environment`,
+  `dolibarr_sql_query`, `dolibarr_sql_schema`); the fifteen others are writes,
+  and those that overwrite or remove existing data (`update`, `delete`,
+  `action`, `link_contact`, `builddoc`, `upload`, extrafields, time spent
+  update) are marked destructive. `openWorldHint` is false everywhere: only
+  the user's own Dolibarr is reached.
+  `dolibarr_documents_download` is a read on Dolibarr; its `save_to_path`
+  writes a local file only on the stdio entry point (refused over HTTP since
+  2.9.0).
+- `ToolAnnotationsTest` fails when a tool has no annotations, or is not
+  classified on purpose as a read or a write, both on the declared tools
+  (gated ones included) and on a real `tools/list` answer.
+
 ## 2.9.0
 
 ### Security

@@ -9,6 +9,7 @@ use DolibarrMcp\Support\FieldMapper;
 use DolibarrMcp\Support\ListFilterTranslator;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class CrudTools
 {
@@ -24,7 +25,8 @@ class CrudTools
 
     #[McpTool(
         name: 'dolibarr_list',
-        description: 'List resources from any Dolibarr module (thirdparties, invoices, products, orders, contacts, categories, proposals, users, projects). Use dolibarr_api_explorer to discover available endpoints. Use "filters" for exact-value matching and "sqlfilters" for partial or comparison matching. A filter that cannot be applied is reported as an error - results are never silently unfiltered, so an empty list means "no match", not "filter ignored". IMPORTANT: thirdparties and contacts are separate resources; not finding an email among thirdparties does not mean the person is absent, search contacts too.'
+        description: 'List resources from any Dolibarr module (thirdparties, invoices, products, orders, contacts, categories, proposals, users, projects). Use dolibarr_api_explorer to discover available endpoints. Use "filters" for exact-value matching and "sqlfilters" for partial or comparison matching. A filter that cannot be applied is reported as an error - results are never silently unfiltered, so an empty list means "no match", not "filter ignored". IMPORTANT: thirdparties and contacts are separate resources; not finding an email among thirdparties does not mean the person is absent, search contacts too.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function listResources(
         #[Schema(description: 'The resource type to list. Examples: thirdparties, invoices, products, orders, contacts, categories, proposals, users, projects')]
@@ -140,7 +142,8 @@ DESC
 
     #[McpTool(
         name: 'dolibarr_get',
-        description: 'Get a single resource by its numeric rowid from any Dolibarr module. If you only know the textual reference (e.g. "CO2306-0002", "F2024-0001"), first use dolibarr_list with sqlfilters to resolve it to a rowid. Use dolibarr_api_explorer to discover available endpoints.'
+        description: 'Get a single resource by its numeric rowid from any Dolibarr module. If you only know the textual reference (e.g. "CO2306-0002", "F2024-0001"), first use dolibarr_list with sqlfilters to resolve it to a rowid. Use dolibarr_api_explorer to discover available endpoints.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function getResource(
         #[Schema(description: 'The resource type. Examples: thirdparties, invoices, products, orders, contacts, projects')]
@@ -199,7 +202,8 @@ DESC
 
     #[McpTool(
         name: 'dolibarr_create',
-        description: 'Create a new resource in any Dolibarr module. Use dolibarr_api_explorer to discover required fields. Required fields by module: thirdparties needs "name", contacts need "lastname" + "socid", products need "ref" + "label", projects need "ref" + "title", tasks need "ref" + "fk_project" (the API rejects tasks with no ref — read existing project tasks first to pick the next ref), orders/invoices need "socid", proposals need "socid" + "date" (a proposal with no "date"/"datep" fails with a misleading "Error creating order" 500). PITFALL for contacts: Use "socid" (not "fk_soc") to link contact to thirdparty - fk_soc is silently ignored by the API. PITFALL: Creating orders with multiple lines in one call may fail - create with 1 line then use dolibarr_add_line for additional lines.'
+        description: 'Create a new resource in any Dolibarr module. Use dolibarr_api_explorer to discover required fields. Required fields by module: thirdparties needs "name", contacts need "lastname" + "socid", products need "ref" + "label", projects need "ref" + "title", tasks need "ref" + "fk_project" (the API rejects tasks with no ref — read existing project tasks first to pick the next ref), orders/invoices need "socid", proposals need "socid" + "date" (a proposal with no "date"/"datep" fails with a misleading "Error creating order" 500). PITFALL for contacts: Use "socid" (not "fk_soc") to link contact to thirdparty - fk_soc is silently ignored by the API. PITFALL: Creating orders with multiple lines in one call may fail - create with 1 line then use dolibarr_add_line for additional lines.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false),
     )]
     public function createResource(
         #[Schema(description: 'The resource type. Examples: thirdparties, invoices, products, orders, contacts, projects')]
@@ -238,7 +242,8 @@ Update an existing resource in any Dolibarr module. Two different behaviors depe
 ENTITY UPDATES (thirdparties, invoices, orders, products...): Only the fields you send are modified. Omitted fields keep their existing values. You can safely send only the changed fields.
 
 LINE UPDATES (composite paths like "invoices/252/lines" or "supplierinvoices/10/lines" to update a line): ⚠️ DESTRUCTIVE — ALL fields must be provided. Any field you omit will be RESET TO ZERO/EMPTY (price, quantity, VAT, description — everything). MANDATORY WORKFLOW for line updates: 1) First use dolibarr_get to read the parent document and find the current line data (all fields). 2) Take ALL existing field values from the line. 3) Merge your changes into the complete field set. 4) Send the FULL data. You can use standard field names (subprice, desc) — the server auto-maps them to supplier fields (pu_ht, description) for supplier documents. Required line fields: desc, subprice, qty, tva_tx, product_type, remise_percent. Example: {"desc": "Updated desc", "subprice": 100, "qty": 2, "tva_tx": 21.000, "product_type": 1, "remise_percent": 0}. Note: updating document lines array via parent document does NOT work — use composite paths.
-DESC
+DESC,
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function updateResource(
         #[Schema(description: 'The resource type. Examples: thirdparties, invoices, products, orders, projects, or composite paths like "invoices/252/lines" or "supplierinvoices/10/lines"')]
@@ -276,7 +281,8 @@ DESC
 
     #[McpTool(
         name: 'dolibarr_delete',
-        description: 'Delete a resource from any Dolibarr module. Use with caution - this action may be irreversible.'
+        description: 'Delete a resource from any Dolibarr module. Use with caution - this action may be irreversible.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function deleteResource(
         #[Schema(description: 'The resource type. Examples: thirdparties, invoices, products, orders, projects')]

@@ -8,6 +8,7 @@ use DolibarrMcp\Client\DolibarrClient;
 use DolibarrMcp\Support\FieldMapper;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class ContactTools
 {
@@ -18,7 +19,8 @@ class ContactTools
 
     #[McpTool(
         name: 'dolibarr_link_contact',
-        description: 'Link or unlink a contact to/from a document (order, invoice, proposal). Assign contacts with roles: BILLING (invoice contact), SHIPPING (delivery contact), CUSTOMER (commercial contact). The "source" parameter is critical for proposals: use "external" for customer/supplier contacts, "internal" for employees. Default is "external". Supported documents: orders, invoices, proposals, supplier_orders, supplier_invoices, contracts.'
+        description: 'Link or unlink a contact to/from a document (order, invoice, proposal). Assign contacts with roles: BILLING (invoice contact), SHIPPING (delivery contact), CUSTOMER (commercial contact). The "source" parameter is critical for proposals: use "external" for customer/supplier contacts, "internal" for employees. Default is "external". Supported documents: orders, invoices, proposals, supplier_orders, supplier_invoices, contracts.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
     )]
     public function linkContact(
         #[Schema(description: 'The document type. Examples: orders, invoices, proposals, supplier_orders, supplier_invoices, contracts')]
@@ -96,7 +98,8 @@ class ContactTools
 
     #[McpTool(
         name: 'dolibarr_get_contacts',
-        description: 'Get all contacts linked to a document (order, invoice, proposal). Returns contacts with their roles.'
+        description: 'Get all contacts linked to a document (order, invoice, proposal). Returns contacts with their roles.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function getDocumentContacts(
         #[Schema(description: 'The document type. Examples: orders, invoices, proposals, supplier_orders, supplier_invoices, contracts')]

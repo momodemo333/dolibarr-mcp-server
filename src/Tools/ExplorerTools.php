@@ -7,6 +7,7 @@ namespace DolibarrMcp\Tools;
 use DolibarrMcp\Client\ApiSchemaClient;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class ExplorerTools
 {
@@ -14,7 +15,8 @@ class ExplorerTools
 
     #[McpTool(
         name: 'dolibarr_api_explorer',
-        description: 'Explore the Dolibarr API: list available modules, endpoints, and their parameters. Use this to discover what operations are available before using other tools.'
+        description: 'Explore the Dolibarr API: list available modules, endpoints, and their parameters. Use this to discover what operations are available before using other tools.',
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function apiExplorer(
         #[Schema(description: 'What to explore: "modules" (list all modules), "endpoints" (list endpoints for a module), or "parameters" (get parameters for a specific endpoint)')]

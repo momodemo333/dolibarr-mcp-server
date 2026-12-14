@@ -7,6 +7,7 @@ namespace DolibarrMcp\Tools;
 use DolibarrMcp\Client\DolibarrClient;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class ExtrafieldTools
 {
@@ -14,7 +15,8 @@ class ExtrafieldTools
 
     #[McpTool(
         name: 'dolibarr_extrafield_update',
-        description: 'Update an extrafield definition. Use dolibarr_list with resource "setup/extrafields" to see existing extrafields first.'
+        description: 'Update an extrafield definition. Use dolibarr_list with resource "setup/extrafields" to see existing extrafields first.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function updateExtrafield(
         #[Schema(description: 'Element type: user, thirdparty, product, commande, facture, propal, etc.')]
@@ -42,7 +44,8 @@ class ExtrafieldTools
 
     #[McpTool(
         name: 'dolibarr_extrafield_delete',
-        description: 'Delete an extrafield definition. Warning: this will remove the field and all its data.'
+        description: 'Delete an extrafield definition. Warning: this will remove the field and all its data.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function deleteExtrafield(
         #[Schema(description: 'Element type: user, thirdparty, product, commande, facture, propal, etc.')]

@@ -7,6 +7,7 @@ namespace DolibarrMcp\Tools;
 use DolibarrMcp\Client\DolibarrClient;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 
 class FileGenerationTools
 {
@@ -24,7 +25,8 @@ and an `agent_hint` you should include verbatim in your reply to the user, e.g.
 HTML files are never rendered inline by the browser — they always download.
 Use this when the user asks for a report, an export or any text-based artifact
 to download. Do NOT use it for binary formats (PDF, Excel, images).
-DESC
+DESC,
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false),
     )]
     public function createFile(
         #[Schema(description: 'Logical filename (extension optional — it will be forced from `format`). Spaces and special chars are sanitised.')]

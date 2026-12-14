@@ -34,7 +34,7 @@ class SqlTools
             . 'Supports SELECT, WITH/CTE, JOIN, subqueries, aggregates and UNION. '
             . 'Writes, DDL, multiple statements and credential columns are refused. '
             . 'A row limit is always applied. Call dolibarr_sql_schema first to learn the real column names.',
-        annotations: new ToolAnnotations(readOnlyHint: true),
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function queryDatabase(
         #[Schema(description: 'A single read-only SQL statement. Example: SELECT s.nom, SUM(f.total_ht) AS ca FROM llx_facture f JOIN llx_societe s ON s.rowid = f.fk_soc WHERE f.fk_statut = 1 GROUP BY s.nom ORDER BY ca DESC')]
@@ -94,7 +94,7 @@ class SqlTools
             . 'Note on dates: columns such as datef or date_lim_reglement are of type date, '
             . 'while datec and tms are datetime, both in server time. '
             . 'Tables holding credentials or sessions are not listed.',
-        annotations: new ToolAnnotations(readOnlyHint: true),
+        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
     )]
     public function describeDatabaseSchema(
         #[Schema(description: 'Table name, for example "llx_facture", to get its columns. A name matching no table exactly is used as a prefix ("llx_fact"). Omit to list every readable table name without columns.')]

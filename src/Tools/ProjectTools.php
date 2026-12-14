@@ -8,6 +8,7 @@ use DolibarrMcp\Client\DolibarrClient;
 use DolibarrMcp\Config\EnvironmentInfo;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
+use Mcp\Schema\ToolAnnotations;
 use RuntimeException;
 
 /**
@@ -38,7 +39,8 @@ Required: numeric task rowid, date, duration in seconds.
 Date: "YYYY-MM-DD" creates a date-only line (no start hour, like the Dolibarr timesheet does); "YYYY-MM-DD HH:MM[:SS]" creates a line with a start hour, in the Dolibarr server's local time. withHour forces the mode.
 productId (service billed for this time, e.g. the user's usual service) and progress are stored when the server exposes the extended time spent endpoint (emMCP 1.8.0+); otherwise the tool refuses them with UNSUPPORTED_BY_CORE_API rather than dropping them silently.
 To change an existing line use dolibarr_update_time_spent.
-DESC
+DESC,
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false),
     )]
     public function addTimeSpent(
         #[Schema(description: 'Numeric Dolibarr task rowid. Resolve from dolibarr_list(resource: "tasks") or dolibarr_get(resource: "projects", id: <projectId>, subresource: "tasks") first. Do not use the task reference.')]
@@ -181,7 +183,8 @@ Fields: date ("YYYY-MM-DD" = date only, "YYYY-MM-DD HH:MM:SS" = with start hour,
 A line already invoiced is refused: it would no longer match its invoice.
 Find the line id with dolibarr_get(resource: "tasks", id: <taskId>, subresource: "timespent") or read-only SQL on llx_element_time.
 Full support needs the extended time spent endpoint (emMCP 1.8.0+); with the core endpoint only, taskId, date with a time, duration and note are all required and date-only lines or products are refused.
-DESC
+DESC,
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
     )]
     public function updateTimeSpent(
         #[Schema(description: 'Time spent line rowid (llx_element_time.rowid).')]
